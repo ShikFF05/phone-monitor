@@ -41,6 +41,7 @@
 | `server/main.py` | aiohttp: API, WebSocket, раздача `web/`, `adb reverse`, рассылка состояния, `refresh_now()`. |
 | `server/paths.py` | `USER_DIR` (рядом с exe = пользовательские данные), `RES_DIR` (внутри бандла = иконка/шаблоны). |
 | `server/apps.py` | Список программ, категории, иконки из `.exe`, запуск/поднятие окна. |
+| `server/scanner.py` | Сканер установленных ПО: `.lnk` меню «Пуск» через `IShellLink` + разделы Uninstall в реестре (32/64 бит). Только `pywin32`, без тяжёлых зависимостей. |
 | `server/collectors/` | `stats` (CPU/RAM/GPU), `media` (все SMTC-сессии + обложки), `audio` (pycaw + winappaudiorouter), `batteries` (hidapi), `notifs` (UserNotificationListener). |
 | `web/index.html`, `app.js`, `style.css` | Экран телефона: дашборд, микшер слева, каталог справа. |
 | `web/sw.js` | Service worker; при правке `app.js`/`css` **повышать версию кэша**. |
@@ -85,6 +86,7 @@ powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install
 |---|---|---|
 | GET | `/api/state` | stats + media_list + notifications + ts (синхронный опрос) |
 | WS | `/ws` | Раз в секунду тот же набор плюс `refresh` — метка «перечитать списки» |
+| POST | `/api/theme/reload` | Увеличить счётчик `theme` и послать телефону сигнал перечитать `theme.css` / `settings.js` (лёгкий ответ, без коллекторов) |
 | GET | `/api/apps` | `{apps, categories}`, первая категория всегда `quick` (4 слота) |
 | POST | `/api/apps/launch` | Запустить программу по id (или поднять уже открытую) |
 | GET | `/api/apps/icon/{id}` | Иконка из `.exe`, кэшируется |
@@ -124,6 +126,10 @@ powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install
 9. **Категория `quick`** зарезервирована: ровно 4 программы, всегда первая, удалить/переместить нельзя.
 10. **Плееры.** Кнопки активных SMTC-сессий над музыкой, **не свайп** (человек прямо отказался от свайпа между плеерами).
 11. **Готовые библиотеки, а не велосипеды:** `pystray` (трей), `ttkbootstrap` (GUI), `pycaw.SetDefaultDevice` (общий вывод), `winappaudiorouter` (per-app routing), `winsdk` (SMTC/уведомления), `hidapi` (батареи), `PyInstaller` (упаковка). `spacedesk` ставить нельзя — убивает `adb reverse`. AGPL-код не копировать.
+12. **WinRT/COM не любят параллел:** все `winrt.run()` идут через один `threading.Lock` в `server/collectors/_winrt.py`; исследования SMTC имеют свой `asyncio.wait_for`. Иначе несколько вызовов в секунду вешают event loop и весь HTTP-сервер.
+13. **Опрос не должен читать коллекторы:** `/api/state` (`build_state`) отдаёт уже собранные `STATE`-данные; свежие метрики кладёт `broadcast_once()`. Прямой вызов `media.get_media_list()` в HTTP-хендлере блокировал сервер на 8+ секунд.
+14. **Тема применяется по счётчику:** `web/app.js` следит за полем `theme` в WS/state и меняет `href` у `#theme-link` на `/theme.css?v=N`, плюс перезагружает `settings.js`. Без этого `theme.css` лежал на диске, но телефон его не перечитывал.
+15. **ttkbootstrap.Toplevel:** конструктор не принимает `master` позиционно и `geometry=` — используй `tb.Toplevel(title=..., size=(w, h), transient=parent)`. Иначе `TypeError: multiple values for argument 'title'`.
 
 ---
 
@@ -139,6 +145,8 @@ python poc\ws_check.py
 & $adb shell "uiautomator dump /sdcard/pm_ui.xml"
 & $adb pull /sdcard/pm_ui.xml poc\pm_ui.xml
 python poc\parse_ui.py poc\pm_ui.xml
+python poc\test_scanner_gui.py
+python poc\test_theme_apply.py
 ```
 
 Ожидаемо: один сторож, http `200`, в WS-пакете `refresh >= 1`, `stats=True`, в дампе — часы, заряд устройств, три кнопки плееров, быстрые 4 кнопки, чип «⚡ Быстрый доступ».
