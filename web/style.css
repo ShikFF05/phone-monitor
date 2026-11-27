@@ -1,0 +1,306 @@
+:root{
+  --bg:#0b0f14;
+  --card:#131a23;
+  --card2:#182130;
+  --line:#1f2a3a;
+  --text:#e8f0ff;
+  --muted:#8b9bb4;
+  --accent:#4ade80;
+  --accent2:#38bdf8;
+  --danger:#f87171;
+  --radius:16px;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{
+  background:radial-gradient(1000px 500px at 60% -20%, #16202e 0%, var(--bg) 65%);
+  color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none;
+}
+
+.app{position:relative;width:100vw;height:100dvh;overflow:hidden}
+
+/* индикатор связи — точка в углу, поверх страниц */
+.conn{
+  position:absolute;top:10px;right:10px;z-index:5;
+  width:8px;height:8px;border-radius:50%;background:var(--danger);
+  box-shadow:0 0 10px currentColor;transition:background .25s;
+}
+.conn.on{background:var(--accent)}
+
+/* ---------- две страницы, листаются свайпом ---------- */
+.pager{position:absolute;inset:0}
+.page{
+  position:absolute;inset:0;padding:8px;
+  transition:transform .28s ease;
+  will-change:transform;
+}
+.page-mixer{transform:translateX(-100%)}
+.page-main{transform:translateX(0)}
+.page-catalog{transform:translateX(100%)}
+.app.show-mixer .page-mixer{transform:translateX(0)}
+.app.show-mixer .page-main{transform:translateX(100%)}
+.app.show-catalog .page-main{transform:translateX(-100%)}
+.app.show-catalog .page-catalog{transform:translateX(0)}
+
+/* точки-индикатор страниц */
+.dots{
+  position:absolute;left:50%;bottom:5px;transform:translateX(-50%);
+  z-index:6;display:flex;gap:6px;
+}
+.dot-page{
+  width:7px;height:7px;padding:0;border-radius:50%;
+  border:1px solid var(--line);background:#0a1119;cursor:pointer;
+}
+.dot-page.on{background:var(--accent);border-color:var(--accent)}
+
+/* ---------- сетка дашборда ---------- */
+.dash{
+  display:grid;
+  grid-template-columns:minmax(240px,40%) 1fr;
+  gap:8px;width:100%;height:100%;
+}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.card{
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 12px;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+}
+.section-title{
+  font-size:10px;font-weight:800;color:var(--muted);
+  letter-spacing:.1em;text-transform:uppercase;
+  display:flex;align-items:baseline;gap:8px;
+}
+.hint{font-size:9px;letter-spacing:0;text-transform:none;opacity:.55;font-weight:600}
+
+/* ---------- часы ---------- */
+.clock-card{
+  flex:0 0 84px;display:flex;flex-direction:row;align-items:center;
+  justify-content:space-between;padding:6px 14px;
+}
+.clock-time{font-size:58px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;order:2}
+.clock-meta{display:flex;flex-direction:column;gap:2px;order:1}
+.clock-date{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.clock-day{font-size:12px;color:var(--accent);letter-spacing:.05em;text-transform:uppercase}
+
+/* ---------- заряд устройств ---------- */
+.battery-card{flex:0 0 112px;display:flex;flex-direction:column;padding:8px 10px}
+.batteries{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;flex:1;min-height:0;align-items:center}
+.battery-item{
+  aspect-ratio:1;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);
+  background:#0a1119;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+}
+.battery-ico{font-size:24px;line-height:1}
+.battery-item b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.battery-item small{font-size:9px;color:var(--muted);white-space:nowrap}
+.battery-item.low b{color:var(--danger)}
+
+/* ---------- загрузка ---------- */
+.stats-card{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:4px}
+.metric{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:9px}
+.metric-name{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.06em}
+.metric-ico{font-size:14px;line-height:1}
+.bar{height:8px;border-radius:99px;background:#0a1119;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s ease}
+.metric[data-metric="gpu"] .bar i{background:linear-gradient(90deg,#a78bfa,#f472b6)}
+.metric[data-metric="ram"] .bar i{background:linear-gradient(90deg,#38bdf8,#818cf8)}
+.metric-num{text-align:right;min-width:76px}
+.metric-val{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.metric-sub{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- уведомления ---------- */
+.notif-card{flex:0 0 92px;display:flex;flex-direction:column;min-height:0;padding-bottom:6px}
+.list{display:flex;flex-direction:column;gap:5px;min-height:0;overflow-y:auto;scrollbar-width:none;margin-top:4px}
+.list::-webkit-scrollbar{display:none}
+.notif{display:flex;gap:8px;align-items:flex-start;padding:3px 0;border-bottom:1px solid rgba(31,42,58,.7)}
+.notif:last-child{border-bottom:none}
+.notif-ico{width:22px;height:22px;flex:0 0 22px;border-radius:7px;background:#0a1119;display:flex;align-items:center;justify-content:center;font-size:12px}
+.notif-body{min-width:0;flex:1}
+.notif-app{font-size:9px;color:var(--accent2);letter-spacing:.05em;text-transform:uppercase;font-weight:700}
+.notif-title{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notif-text{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notif-time{font-size:9px;color:var(--muted);opacity:.7;white-space:nowrap}
+.empty{color:var(--muted);opacity:.7;font-size:11px;padding:8px 0}
+
+/* ---------- музыка ---------- */
+.music-card{
+  flex:1;min-height:0;padding:12px 48px 12px 14px;
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(110px,44%) minmax(0,1fr);
+  grid-template-rows:1fr auto auto;
+  column-gap:14px;align-items:center;
+}
+.cover-wrap{
+  grid-column:1;grid-row:1 / 4;
+  position:relative;width:100%;max-width:180px;aspect-ratio:1;
+  border-radius:14px;overflow:hidden;background:#0a1119;
+  box-shadow:0 14px 36px rgba(0,0,0,.45);
+  justify-self:center;
+}
+.cover{width:100%;height:100%;object-fit:cover;display:none}
+.cover.show{display:block}
+.cover-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px;opacity:.3}
+.track{grid-column:2;grid-row:1;min-width:0;align-self:end}
+.track-title{font-size:19px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-artist{font-size:13px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-app{font-size:10px;color:var(--muted);opacity:.6;margin-top:6px;letter-spacing:.08em;text-transform:uppercase}
+.media-tabs{
+  flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;padding-bottom:1px;
+}
+.media-tabs[hidden]{display:none}
+.media-tabs::-webkit-scrollbar{display:none}
+.media-tab{
+  flex:0 0 auto;max-width:150px;padding:5px 10px;border-radius:10px;
+  border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),var(--card));
+  color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;
+  display:flex;align-items:center;gap:5px;
+}
+.media-tab.active{border-color:var(--accent);color:var(--text);background:#162334}
+.media-tab i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block}
+.media-tab:active{transform:scale(.96)}
+.controls{grid-column:2;grid-row:2;align-self:start;display:flex;align-items:center;gap:12px;margin-top:10px}
+.ctrl{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+  background:var(--card2);color:var(--text);font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:transform .1s,background .2s;
+}
+.ctrl:active{transform:scale(.92);background:#1e2a3c}
+.ctrl.big{width:52px;height:52px;font-size:20px;background:linear-gradient(180deg,#22c55e,#16a34a);border:none;color:#04150a;box-shadow:0 8px 24px rgba(34,197,94,.3)}
+.volume{
+  position:absolute;top:12px;right:10px;bottom:12px;width:30px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  font-size:12px;color:var(--muted);
+}
+.vol-ico{font-size:13px;line-height:1}
+.vol-slider{position:relative;flex:1;min-height:60px;width:26px}
+.volume-val{min-width:0;text-align:center;color:var(--text);font-size:10px;font-variant-numeric:tabular-nums}
+
+/* ---------- быстрые prog ---------- */
+.apps-card{flex:0 0 104px;display:flex;flex-direction:column;cursor:pointer}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px;min-height:0}
+.app-btn{
+  min-width:0;height:58px;border-radius:11px;border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:10px;font-weight:700;padding:4px;cursor:pointer;transition:transform .1s,opacity .2s;
+  overflow:hidden;
+}
+.app-btn:active{transform:scale(.95)}
+.app-icon-box{width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+.app-ico-img{width:26px;height:26px;object-fit:contain;display:block}
+.app-ico-fallback{display:none;font-size:20px;line-height:1}
+.app-btn.launching{opacity:.45}
+.app-btn .app-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ---------- выбор вывода звука ---------- */
+.dev-modal{
+  position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+  background:rgba(3,7,12,.7);backdrop-filter:blur(3px);
+}
+.dev-modal[hidden]{display:none}
+.dev-modal-card{
+  position:relative;width:min(420px,80vw);max-height:80vh;overflow:auto;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line);border-radius:18px;padding:16px 18px 14px;
+  box-shadow:0 24px 60px rgba(0,0,0,.55);
+}
+.dev-modal-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dev-opt{
+  width:100%;text-align:left;padding:10px 12px;border-radius:11px;
+  border:1px solid var(--line);background:#0a1119;color:var(--text);
+  font-size:14px;font-weight:700;cursor:pointer;
+}
+.dev-opt.active{border-color:var(--accent);color:var(--accent)}
+.dev-opt:active{background:#162334}
+.dev-modal-close{
+  position:absolute;top:8px;right:10px;width:30px;height:30px;border-radius:50%;
+  border:1px solid var(--line);background:#0a1119;color:var(--muted);cursor:pointer;
+}
+
+/* ---------- микшер звука ---------- */
+.page-mixer{display:flex;flex-direction:column;padding:8px 10px 12px}
+.mixer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 2px 8px;flex:0 0 auto}
+.global-dev{
+  flex:0 0 auto;max-width:52%;padding:7px 12px;border-radius:12px;
+  border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),var(--card));
+  color:var(--text);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.global-dev:active{background:#1e2a3c;transform:scale(.97)}
+.global-dev.changed{border-color:var(--accent);color:var(--accent)}
+.mixer-scroll{
+  flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.mixer-scroll::-webkit-scrollbar{display:none}
+.mixer-track{display:flex;gap:10px;height:100%;align-items:stretch;min-width:min-content;padding-right:2px}
+.mixer-item{
+  flex:0 0 88px;height:100%;border-radius:14px;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line);padding:6px 5px 5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+}
+.slider-box{position:relative;width:44px;height:100%;min-height:0;flex:1}
+/* WebView на Android не понимает writing-mode у range — крутим обычный ползунок */
+.vol-slider input[type=range],
+.slider-box input[type=range]{
+  position:absolute;top:50%;left:50%;margin:0;padding:0;
+  width:120px;height:26px; /* JS ставит ширину = высоте контейнера */
+  transform:translate(-50%,-50%) rotate(-90deg);
+  transform-origin:center center;
+  accent-color:var(--accent);background:transparent;cursor:pointer;
+}
+.mixer-icon{width:26px;height:26px;flex:0 0 26px;display:flex;align-items:center;justify-content:center}
+.mixer-icon img{width:26px;height:26px;object-fit:contain;display:block}
+.mixer-icon span{font-size:20px;display:none;line-height:1}
+.mixer-name{font-size:10px;max-width:80px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.dev-btn{
+  margin-top:4px;width:100%;min-height:22px;padding:2px 4px;border-radius:7px;
+  border:1px solid var(--line);background:#0a1119;color:var(--accent2);
+  font-size:9px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.dev-btn:active{background:#162334}
+.mixer-scrollbar{
+  flex:0 0 8px;width:100%;height:8px;margin:8px 0 0;accent-color:var(--accent);cursor:pointer;
+}
+.mixer-scrollbar.hidden{visibility:hidden}
+
+/* ---------- страница каталога ---------- */
+.catalog-head{display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 10px}
+.catalog-apps{
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;margin-top:0;
+  overflow-y:auto;align-content:start;max-height:calc(100% - 30px);
+  scrollbar-width:none;
+}
+.catalog-apps::-webkit-scrollbar{display:none}
+.catalog-apps .app-btn{height:auto;aspect-ratio:1;font-size:10px;gap:4px;padding:3px;border-radius:9px}
+.catalog-apps .app-icon-box{width:22px;height:22px}
+.catalog-apps .app-ico-img{width:22px;height:22px}
+.catalog-apps .app-ico-fallback{font-size:18px}
+
+/* ---------- категории в каталоге (только после базовых правил!) ---------- */
+.page-catalog{display:flex;flex-direction:column}
+.cat-filters{
+  display:flex;gap:6px;flex:0 0 auto;overflow-x:auto;
+  white-space:nowrap;padding-bottom:4px;scrollbar-width:none;
+}
+.cat-filters::-webkit-scrollbar{display:none}
+.cat-chip{
+  flex:0 0 auto;padding:5px 10px;border-radius:99px;
+  border:1px solid var(--line);background:var(--card2);
+  color:var(--muted);font-size:10px;font-weight:800;cursor:pointer;
+}
+.cat-chip.on{border-color:var(--accent);color:var(--accent);background:var(--card)}
+.catalog-apps{flex:1;min-height:0;max-height:none;margin-top:6px}
+.cat-group-title{
+  grid-column:1/-1;font-size:10px;font-weight:800;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);margin-top:4px;
+}
+.cat-group-empty{grid-column:1/-1;color:var(--muted);font-size:11px;padding:8px 0}
