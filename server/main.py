@@ -43,9 +43,10 @@ PORT = int(CFG.get("port", 8765))
 ADB = CFG.get("adb_path") or "adb"
 
 clients: set[web.WebSocketResponse] = set()
-STATE: dict = {"stats": None, "media": None, "notifications": []}
+STATE: dict = {"stats": None, "media": None, "media_list": [], "notifications": [], "ts": 0}
 _LOOP: asyncio.AbstractEventLoop | None = None
 REFRESH_ID = 0  # сигнал телефону: перечитать список программ/звук/батареи
+THEME_ID = 0    # сигнал телефону: перечитать theme.css / settings.js
 
 
 # ---------------------------------------------------------------- adb reverse
@@ -79,13 +80,12 @@ def media_payload(items: list[dict]) -> list[dict]:
 
 
 def build_state() -> dict:
-    now = time.time()
-    stats = stats_mod.get_stats()
-    tracks = media_payload(media_mod.get_media_list())
-    m = tracks[0] if tracks else None
+    """Отдаём уже собранные данные — опрос не должен ждать WinRT."""
     return {
-        "stats": stats, "media": m, "media_list": tracks,
-        "notifications": STATE["notifications"], "ts": now,
+        "stats": STATE["stats"], "media": STATE["media"],
+        "media_list": STATE["media_list"],
+        "notifications": STATE["notifications"], "ts": STATE["ts"] or time.time(),
+        "theme": THEME_ID, "refresh": REFRESH_ID,
     }
 
 
@@ -96,6 +96,8 @@ async def broadcast_once() -> None:
         STATE["stats"] = await asyncio.to_thread(stats_mod.get_stats)
         tracks = await asyncio.to_thread(media_mod.get_media_list)
         STATE["media"] = tracks[0] if tracks else None
+        STATE["media_list"] = tracks
+        STATE["ts"] = time.time()
         STATE["notifications"] = await asyncio.to_thread(notifs_mod.get_notifications)
 
         tracks = media_payload(tracks)
@@ -105,6 +107,7 @@ async def broadcast_once() -> None:
             "media_list": tracks,
             "notifications": STATE["notifications"],
             "refresh": REFRESH_ID,
+            "theme": THEME_ID,
         }
         if clients:
             data = json.dumps(payload, ensure_ascii=False)
@@ -144,6 +147,20 @@ async def index(_req):
 
 async def api_state(_req):
     return web.json_response(build_state(), dumps=lambda o: json.dumps(o, ensure_ascii=False))
+
+
+async def api_theme_reload(_req):
+    """Настройки записали theme.css — просим телефон перечитать тему.
+
+    Не дёргаем коллекторы: кнопка должна отвечать мгновенно.
+    """
+    global THEME_ID
+    THEME_ID += 1
+    if clients:
+        data = json.dumps({"theme": THEME_ID}, ensure_ascii=False)
+        await asyncio.gather(*[ws.send_str(data) for ws in list(clients)],
+                             return_exceptions=True)
+    return web.json_response({"ok": True, "theme": THEME_ID})
 
 
 async def api_art(req):
@@ -335,6 +352,7 @@ def create_app() -> web.Application:
     app.on_cleanup.append(on_cleanup)
     app.router.add_get("/", index)
     app.router.add_get("/api/state", api_state)
+    app.router.add_post("/api/theme/reload", api_theme_reload)
     app.router.add_get("/api/media/art", api_art)
     app.router.add_get("/api/media/volume", api_media_volume_get)
     app.router.add_post("/api/media/volume", api_media_volume_set)
