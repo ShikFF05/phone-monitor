@@ -1,6 +1,7 @@
 """Медиа: все активные плееры Windows (SMTC) + управление + обложки."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import sys
 import time
@@ -41,7 +42,7 @@ async def _read_thumb(props) -> bytes | None:
 
 async def _snapshot_one(s) -> dict | None:
     try:
-        props = await s.try_get_media_properties_async()
+        props = await asyncio.wait_for(s.try_get_media_properties_async(), timeout=2.0)
         info = s.get_playback_info()
         tl = s.get_timeline_properties()
         status = _status_name(info)
@@ -74,7 +75,7 @@ async def _snapshot_one(s) -> dict | None:
         "status": status,
         "position": round(position, 1),
         "duration": round(duration, 1),
-        "thumb": await _read_thumb(props),
+        "thumb": await asyncio.wait_for(_read_thumb(props), timeout=2.0),
     }
 
 
@@ -94,7 +95,7 @@ def _collect() -> list[dict]:
     """Снимаем все медиа-сессии и раскладываем обложки по ключам."""
     global _snapshots, _last_app
     try:
-        raw = winrt.run(_snapshot_all(), timeout=8.0)
+        raw = winrt.run(_snapshot_all(), timeout=12.0)
     except Exception as e:
         print(f"[media] {e}", file=sys.stderr)
         return _snapshots
