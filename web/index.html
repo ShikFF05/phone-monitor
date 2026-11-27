@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Phone Monitor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <span class="conn" id="conn-dot" title="связь с ПК"></span>
+
+  <div class="pager">
+
+    <!-- СТРАНИЦА 0 — МИКШЕР ЗВУКА (слева от дашборда) -->
+    <section class="page page-mixer" id="page-mixer">
+      <div class="mixer-head">
+        <div class="section-title">Микшер звука <span class="hint">свайп влево — дашборд</span></div>
+        <button class="global-dev" id="global-dev" title="Общий вывод звука ПК">
+          🔊 <span id="global-dev-name">устройство…</span> ▾
+        </button>
+      </div>
+      <div class="mixer-scroll" id="mixer-scroll">
+        <div class="mixer-track" id="mixer-track"></div>
+      </div>
+      <input class="mixer-scrollbar" id="mixer-scrollbar" type="range" min="0" max="100" value="0" aria-label="прокрутка микшера">
+    </section>
+
+    <!-- СТРАНИЦА 1 — ДАШБОРД -->
+    <section class="page page-main" id="page-main">
+      <div class="dash">
+
+        <div class="col left">
+          <section class="card clock-card">
+            <div class="clock-meta">
+              <span id="clock-date">--/--/--</span>
+              <span id="clock-day">---</span>
+            </div>
+            <div class="clock-time" id="clock-time">--:--</div>
+          </section>
+
+          <section class="card stats-card">
+            <article class="metric" data-metric="cpu">
+              <span class="metric-name"><span class="metric-ico">🧠</span>CPU</span>
+              <div class="bar"><i id="cpu-bar" style="width:0%"></i></div>
+              <div class="metric-num">
+                <div class="metric-val" id="cpu-val">--%</div>
+                <div class="metric-sub" id="cpu-sub">загрузка</div>
+              </div>
+            </article>
+
+            <article class="metric" data-metric="ram">
+              <span class="metric-name"><span class="metric-ico">💾</span>RAM</span>
+              <div class="bar"><i id="ram-bar" style="width:0%"></i></div>
+              <div class="metric-num">
+                <div class="metric-val" id="ram-val">--%</div>
+                <div class="metric-sub" id="ram-sub">-- / -- ГБ</div>
+              </div>
+            </article>
+
+            <article class="metric" data-metric="gpu">
+              <span class="metric-name"><span class="metric-ico">🎮</span>GPU</span>
+              <div class="bar"><i id="gpu-bar" style="width:0%"></i></div>
+              <div class="metric-num">
+                <div class="metric-val" id="gpu-val">--%</div>
+                <div class="metric-sub" id="gpu-sub">--</div>
+              </div>
+            </article>
+          </section>
+
+          <section class="card battery-card">
+            <div class="section-title">Заряд устройств</div>
+            <div class="batteries" id="battery-list">
+              <div class="battery-item"><span class="battery-ico">🎧</span><b>—</b><small>наушники</small></div>
+              <div class="battery-item"><span class="battery-ico">🖱</span><b>—</b><small>мышь</small></div>
+              <div class="battery-item"><span class="battery-ico">⌨</span><b>—</b><small>клавиатура</small></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col right">
+          <div class="media-tabs" id="media-tabs" hidden></div>
+          <section class="card music-card">
+            <div class="cover-wrap">
+              <img id="cover" class="cover" alt="обложка" src="">
+              <div class="cover-fallback" id="cover-fallback">🎵</div>
+            </div>
+            <div class="track">
+              <div class="track-title" id="track-title">Ничего не играет</div>
+              <div class="track-artist" id="track-artist">—</div>
+              <div class="track-app" id="track-app"></div>
+            </div>
+            <div class="controls">
+              <button class="ctrl" id="btn-prev" aria-label="назад">⏮</button>
+              <button class="ctrl big" id="btn-play" aria-label="плей">▶</button>
+              <button class="ctrl" id="btn-next" aria-label="вперёд">⏭</button>
+            </div>
+            <div class="volume">
+              <span class="vol-ico">🔊</span>
+              <div class="vol-slider">
+                <input type="range" id="vol" min="0" max="100" value="50" aria-label="громкость музыки">
+              </div>
+              <span class="volume-val" id="vol-val">--</span>
+            </div>
+          </section>
+
+          <section class="card apps-card" id="apps-card">
+            <div class="section-title">Проги <span class="hint">свайп влево — каталог</span></div>
+            <div class="apps" id="apps-grid"></div>
+          </section>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- СТРАНИЦА 2 — КАТАЛОГ ПРОГ -->
+    <section class="page page-catalog" id="page-catalog">
+      <div class="catalog-head">
+        <div class="section-title">Каталог prog</div>
+        <div class="hint">свайп вправо — назад</div>
+      </div>
+      <div class="cat-filters" id="cat-filters"></div>
+      <div class="apps catalog-apps" id="apps-catalog-grid"></div>
+    </section>
+
+  </div>
+
+  <div class="dots" id="dots">
+    <button class="dot-page" data-page="-1" aria-label="микшер звука"></button>
+    <button class="dot-page on" data-page="0" aria-label="дашборд"></button>
+    <button class="dot-page" data-page="1" aria-label="каталог"></button>
+  </div>
+
+  <div class="dev-modal" id="dev-modal" hidden>
+    <div class="dev-modal-card">
+      <div class="section-title">Вывод звука <span class="hint" id="dev-modal-app"></span></div>
+      <div class="dev-modal-list" id="dev-modal-list"></div>
+      <button class="dev-modal-close" id="dev-modal-close">✕</button>
+    </div>
+  </div>
+
+</div>
+<script src="settings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
