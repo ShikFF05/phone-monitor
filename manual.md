@@ -87,6 +87,7 @@ powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install
 | GET | `/api/state` | stats + media_list + notifications + ts (синхронный опрос) |
 | WS | `/ws` | Раз в секунду тот же набор плюс `refresh` — метка «перечитать списки» |
 | POST | `/api/theme/reload` | Увеличить счётчик `theme` и послать телефону сигнал перечитать `theme.css` / `settings.js` (лёгкий ответ, без коллекторов) |
+| POST | `/api/apply` | «Сохранить всё» с ПК: увеличить `theme` **и** `refresh`, сбросить кэши иконок, послать лёгкую метку. Телефон сам дёргает `/api/apps`, `theme.css`, громкость и батареи |
 | GET | `/api/apps` | `{apps, categories}`, первая категория всегда `quick` (4 слота) |
 | POST | `/api/apps/launch` | Запустить программу по id (или поднять уже открытую) |
 | GET | `/api/apps/icon/{id}` | Иконка из `.exe`, кэшируется |
@@ -130,6 +131,7 @@ powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install
 13. **Опрос не должен читать коллекторы:** `/api/state` (`build_state`) отдаёт уже собранные `STATE`-данные; свежие метрики кладёт `broadcast_once()`. Прямой вызов `media.get_media_list()` в HTTP-хендлере блокировал сервер на 8+ секунд.
 14. **Тема применяется по счётчику:** `web/app.js` следит за полем `theme` в WS/state и меняет `href` у `#theme-link` на `/theme.css?v=N`, плюс перезагружает `settings.js`. Без этого `theme.css` лежал на диске, но телефон его не перечитывал.
 15. **ttkbootstrap.Toplevel:** конструктор не принимает `master` позиционно и `geometry=` — используй `tb.Toplevel(title=..., size=(w, h), transient=parent)`. Иначе `TypeError: multiple values for argument 'title'`.
+16. **Перенос настроек на телефон:** в GUI одна кнопка «Сохранить всё» (`Ctrl+S`) — `settings.py::save_all()` пишет `config.json` + `write_generated()`, потом дёргает `POST /api/apply`. Фолбэк — старый `POST /api/theme/reload` (если сервер старый). Телефон реагирует на метки `theme`/`refresh` в WS и `/api/state`; отдельная пересборка APK не нужна.
 
 ---
 
@@ -147,6 +149,8 @@ python poc\ws_check.py
 python poc\parse_ui.py poc\pm_ui.xml
 python poc\test_scanner_gui.py
 python poc\test_theme_apply.py
+python poc\test_save_all_push.py
+python poc\test_apply_push.py
 ```
 
 Ожидаемо: один сторож, http `200`, в WS-пакете `refresh >= 1`, `stats=True`, в дампе — часы, заряд устройств, три кнопки плееров, быстрые 4 кнопки, чип «⚡ Быстрый доступ».
