@@ -1,0 +1,9 @@
+aiohttp>=3.9
+psutil>=5.9
+winsdk>=1.0.0b10
+pywin32>=306
+pycaw>=20260927
+winappaudiorouter>=1.1.1
+hidapi>=0.14
+pillow>=10.0
+ttkbootstrap>=2.2.7  # только для программы настроек на ПК (уже завернута в exe)
