@@ -987,20 +987,29 @@ class Editor(tb.Window):
             messagebox.showerror("Phone Monitor", f"Не могу применить тему:\n{e}")
             return
 
-        # Если сервер живой, он увеличит счётчик темы и телефон перечитает CSS сам.
-        port = int(self.port.get()) if hasattr(self, "port") else int(self.cfg.get("port", 8765))
-        applied = False
-        try:
-            req = urllib.request.Request(
-                f"http://127.0.0.1:{port}/api/theme/reload", data=b"{}", method="POST",
-                headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=3) as r:
-                applied = r.status == 200
-        except Exception:
-            pass
+        applied = self.notify_phone_theme()
         self.update_preview()
         self.status.set("🎨 Тема применена на телефоне" if applied else
                         "🎨 Тема записана — подхватится при следующем запуске Phone Monitor")
+
+    def notify_phone_theme(self, full: bool = False) -> bool:
+        """Сказать серверу, что настройки обновились — телефон перечитает всё.
+
+        full=True — программы и разделы тоже (кнопка «Сохранить всё»).
+        """
+        port = int(self.port.get()) if hasattr(self, "port") else int(self.cfg.get("port", 8765))
+        paths = ["/api/apply", "/api/theme/reload"] if full else ["/api/theme/reload"]
+        for path in paths:
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}{path}", data=b"{}", method="POST",
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=3) as r:
+                    if r.status == 200:
+                        return True
+            except Exception:
+                continue  # старый сервер не знает /api/apply — хватит темы
+        return False
 
     # ---------- вкладка «Подключение и экран» ----------
     def _build_common(self) -> tb.Frame:
@@ -1038,7 +1047,7 @@ class Editor(tb.Window):
         hint = tb.LabelFrame(f, text="Памятка", padding=12, bootstyle="secondary")
         hint.pack(fill="x", pady=(14, 0))
         tb.Label(hint, font=FONT_SMALL, bootstyle="secondary", justify="left",
-                 text=("• Тема, разделы и экран применятся на телефоне сразу после «Сохранить всё».\n"
+                 text=("• Жми «Сохранить всё» — программы, разделы, тема и экран сразу улетают на телефон.\n"
                        "• Разделы (игры, работа, соц сети) задаёшь на вкладке «Категории».\n"
                        "• Порт или adb менял — перезапусти start.bat.\n"
                        "• Удалить программу можно и клавишей Delete.")).pack(anchor="w")
@@ -1114,11 +1123,14 @@ class Editor(tb.Window):
         except Exception as e:
             messagebox.showerror("Phone Monitor", f"Не могу сохранить настройки:\n{e}")
             return
+        sent = self.notify_phone_theme(full=True)  # программы + разделы + тема — сразу на телефон
         self.status.set(
-            f"💾 Сохранено: {len(self.apps)} прог, {max(0, len(self.categories) - 1)} разделов. Телефон подхватит сам.")
+            f"💾 Сохранено и отправлено: {len(self.apps)} прог, "
+            f"{max(0, len(self.categories) - 1)} разделов.")
         messagebox.showinfo("Phone Monitor", "Готово!\n\n"
-                            "Тема и настройки экрана применятся сами.\n"
-                            "Если менял порт или adb — перезапусти Phone Monitor.")
+                            + ("Программы, разделы и тема уже на телефоне.\n"
+                               if sent else "Телефон подхватит изменения сам в течение 30 сек.\n")
+                            + "Если менял порт или adb — перезапусти Phone Monitor.")
 
     @staticmethod
     def open_config() -> None:
