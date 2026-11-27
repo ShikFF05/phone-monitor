@@ -1,5 +1,5 @@
 /* минимальный service worker — нужен для установки как приложение */
-const CACHE = "phone-monitor-v5";
+const CACHE = "phone-monitor-v6";
 const ASSETS = [
   "/", "/index.html", "/style.css", "/theme.css", "/settings.js",
   "/app.js", "/manifest.webmanifest",
