@@ -1,0 +1,37 @@
+# Локальные секреты и память агента (содержит учётные данные) — НЕ публикуем
+AGENTS.md
+.env
+config.json
+config.json.bak
+*.keystore
+*.jks
+*.idsig
+
+# Сборки и тяжёлые бинарники
+PhoneMonitor.exe
+"PhoneMonitor Settings.exe"
+PhoneMonitor.apk
+dist/
+build/
+build-main/
+__pycache__/
+*.pyc
+*.spec.bak
+
+# Локальный SDK, adb и сторонние APK — скачиваются отдельно
+tools/android-sdk/
+tools/adb.exe
+tools/AdbWinApi.dll
+tools/AdbWinUsbApi.dll
+tools/*.apk
+
+# Мусор разработки / дампы экрана
+poc/*.xml
+poc/*.png
+poc/*.txt
+poc/ui*.xml
+*.log
+
+# Редакторы
+.vscode/
+.idea/
