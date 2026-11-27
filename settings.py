@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import shutil
+import threading
 import tkinter as tk
+import urllib.request
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox
 
@@ -112,7 +115,9 @@ def load_config() -> dict:
 
 
 def make_id(apps: list[dict], name: str) -> str:
-    base = re.sub(r"[^a-zA-Z0-9_-]+", "-", name.lower()).strip("-")
+    # Кириллические названия тоже дают нормальный id (как на сервере).
+    base = "".join(c.lower() if (c.isalnum() or c in "_-") else "-" for c in name).strip("-")
+    base = re.sub(r"-+", "-", base)
     if not base:
         base = f"app{len(apps) + 1}"
     candidate, i = base, 2
@@ -125,16 +130,18 @@ def make_id(apps: list[dict], name: str) -> str:
 
 def write_generated(cfg: dict) -> None:
     """Пишет файлы, которые подхватывает приложение без пересборки APK."""
-    t = cfg["theme"]
+    default_theme = PRESETS["Тёмная"]
+    t = {**default_theme, **(cfg.get("theme") or {})}
     lines = [":root{"]
     for key in THEME_KEYS:
         lines.append(f"  --{key}:{t[key]};")
-    lines.append(f"  --radius:{int(t['radius'])}px;")
+    lines.append(f"  --radius:{int(t.get('radius', default_theme['radius']))}px;")
     lines.append("}")
     THEME_CSS.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    ui = cfg["ui"]
-    data = {"idle_seconds": int(ui["idle_seconds"]), "quick_apps": int(ui["quick_apps"])}
+    ui = cfg.get("ui") or {}
+    data = {"idle_seconds": int(ui.get("idle_seconds", 10)),
+            "quick_apps": int(ui.get("quick_apps", 4))}
     SETTINGS_JS.write_text(
         "/* создано settings.py — не редактируй руками */\n"
         "window.PM_SETTINGS = " + json.dumps(data, ensure_ascii=False) + ";\n",
@@ -259,6 +266,8 @@ class Editor(tb.Window):
                   command=self.edit_selected).pack(side="left", padx=4)
         tb.Button(bar, text="🗑️", width=3, bootstyle="danger-outline",
                   command=self.delete_app).pack(side="left")
+        tb.Button(bar, text="🔍 Сканировать ПК", bootstyle="info-outline",
+                  command=self.scan_apps).pack(side="left", padx=(8, 0))
         tb.Label(bar, text="   порядок:", font=FONT_SMALL,
                  bootstyle="secondary").pack(side="left", padx=(10, 4))
         tb.Button(bar, text="↑", width=3, bootstyle="secondary-outline",
@@ -732,6 +741,122 @@ class Editor(tb.Window):
         self.selected = j
         self.refresh_tree()
 
+    # ---------- сканирование установленных программ ----------
+    def scan_apps(self) -> None:
+        """Сканируем в фоне, чтобы окно настроек не зависало."""
+        self.status.set("🔍 Сканирую установленные программы…")
+        self.update_idletasks()
+        q: queue.Queue = queue.Queue()
+
+        def work() -> None:
+            try:
+                from server.scanner import scan_installed
+                q.put((scan_installed(), None))
+            except Exception as e:
+                q.put(([], str(e)))
+
+        threading.Thread(target=work, daemon=True).start()
+        self._poll_scan(q)
+
+    def _poll_scan(self, q: queue.Queue) -> None:
+        try:
+            items, err = q.get_nowait()
+        except queue.Empty:
+            self.after(150, lambda: self._poll_scan(q))
+            return
+        if err:
+            messagebox.showerror("Phone Monitor", f"Сканирование не удалось:\n{err}")
+            self.status.set("Сканирование не удалось")
+            return
+        self._show_scan_dialog(items or [])
+
+    def _show_scan_dialog(self, items: list[dict]) -> None:
+        if not items:
+            messagebox.showinfo("Phone Monitor", "Ничего не нашёл — добавь программу вручную.")
+            return
+
+        win = tb.Toplevel(title="Найденные программы", size=(820, 540),
+                          transient=self)
+        win.grab_set()
+        known = {os.path.normcase(a.get("path", "")) for a in self.apps}
+
+        top = tb.Frame(win, padding=10)
+        top.pack(fill="x")
+        tb.Label(top, text=f"Найдено: {len(items)}. Выбери нужные (Ctrl / Shift — несколько)",
+                 font=FONT).pack(side="left")
+        search = tk.StringVar()
+        tb.Entry(top, textvariable=search, font=FONT, width=22).pack(side="right")
+
+        wrap = tb.Frame(win, padding=(10, 0))
+        wrap.pack(fill="both", expand=True)
+        tree = tb.Treeview(wrap, columns=("name", "path", "src"), show="headings",
+                           selectmode="extended", bootstyle="dark")
+        for col, text, width in (("name", "Название", 250), ("path", "Путь", 440),
+                                 ("src", "Откуда", 90)):
+            tree.heading(col, text=text)
+            tree.column(col, width=width, anchor="w", stretch=(col == "path"))
+        sb = tb.Scrollbar(wrap, command=tree.yview, bootstyle="dark")
+        tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=sb.set)
+        shown: dict[str, dict] = {}
+
+        def redraw() -> None:
+            tree.delete(*tree.get_children())
+            shown.clear()
+            q = search.get().strip().lower()
+            for item in items:
+                hay = f"{item['name']} {item['path']}".lower()
+                if q and q not in hay:
+                    continue
+                iid = f"r{len(shown)}"
+                shown[iid] = item
+                mark = "уже есть" if os.path.normcase(item["path"]) in known else item["source"]
+                tree.insert("", "end", iid=iid,
+                            values=(item["name"], item["path"], mark))
+
+        search.trace_add("write", lambda *_a: redraw())
+        redraw()
+
+        bottom = tb.Frame(win, padding=10)
+        bottom.pack(fill="x")
+        cnt = tb.Label(bottom, text="Выбрано: 0", font=FONT_SMALL, bootstyle="secondary")
+        cnt.pack(side="left")
+        tree.bind("<<TreeviewSelect>>",
+                  lambda *_a: cnt.configure(text=f"Выбрано: {len(tree.selection())}"))
+
+        def add_selected() -> None:
+            picked = [shown[i] for i in tree.selection() if i in shown]
+            added = 0
+            for item in picked:
+                path = os.path.normcase(item["path"])
+                if path in known:
+                    continue
+                self.apps.append({
+                    "id": make_id(self.apps, item["name"]),
+                    "name": item["name"],
+                    "icon": "🔲",
+                    "type": "exe",
+                    "path": item["path"],
+                    "icon_path": item.get("icon_path") or item["path"],
+                })
+                known.add(path)
+                added += 1
+            win.destroy()
+            self.search.set("")
+            self.refresh_tree()
+            self.refresh_quick()
+            self.rebuild_cat_app_checks()
+            self.refresh_cat_tree()
+            self.status.set(f"Добавлено {added}. Нажми «Сохранить всё», чтобы записать.")
+
+        tb.Button(bottom, text="➕ Добавить выбранные", bootstyle="success",
+                  command=add_selected).pack(side="right")
+        tb.Button(bottom, text="Отмена", bootstyle="secondary-outline",
+                  command=win.destroy).pack(side="right", padx=6)
+        win.focus_set()
+        win.wait_window()
+
     def pick_exe(self) -> None:
         p = filedialog.askopenfilename(
             title="Выбери программу", filetypes=[("Программы", "*.exe"), ("Все файлы", "*.*")])
@@ -810,6 +935,13 @@ class Editor(tb.Window):
         self.radius = tk.IntVar(value=int(self.cfg["theme"]["radius"]))
         tb.Scale(rnd, from_=0, to=40, orient="horizontal", variable=self.radius,
                  bootstyle="success").pack(fill="x", pady=8)
+
+        apply_bar = tb.Frame(f)
+        apply_bar.pack(fill="x", pady=(14, 0))
+        tb.Button(apply_bar, text="✅ Применить тему сейчас", bootstyle="success",
+                  command=self.apply_theme_now).pack(side="left")
+        tb.Label(apply_bar, text="только цвета и скругление, программы трогать не будем",
+                 font=FONT_SMALL, bootstyle="secondary").pack(side="left", padx=10)
         return f
 
     @staticmethod
@@ -833,6 +965,42 @@ class Editor(tb.Window):
         chosen = colorchooser.askcolor(color=self.color_vars[key].get(), title="Цвет")
         if chosen and chosen[1]:
             self.color_vars[key].set(chosen[1])
+
+    def apply_theme_now(self) -> None:
+        """Записать тему на диск и сразу дёрнуть телефон — без «Сохранить всё»."""
+        theme = {**{k: self.color_vars[k].get() for k in THEME_KEYS},
+                 "radius": int(self.radius.get())}
+        self.cfg["theme"] = dict(theme)
+        try:
+            disk = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else dict(self.cfg)
+        except Exception:
+            disk = dict(self.cfg)
+        disk = dict(disk)
+        disk["theme"] = dict(theme)
+        disk.setdefault("ui", dict(self.cfg.get("ui") or {}))
+        try:
+            if CONFIG.exists():
+                shutil.copy2(CONFIG, BACKUP)
+            CONFIG.write_text(json.dumps(disk, ensure_ascii=False, indent=2), encoding="utf-8")
+            write_generated(disk)
+        except Exception as e:
+            messagebox.showerror("Phone Monitor", f"Не могу применить тему:\n{e}")
+            return
+
+        # Если сервер живой, он увеличит счётчик темы и телефон перечитает CSS сам.
+        port = int(self.port.get()) if hasattr(self, "port") else int(self.cfg.get("port", 8765))
+        applied = False
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/theme/reload", data=b"{}", method="POST",
+                headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=3) as r:
+                applied = r.status == 200
+        except Exception:
+            pass
+        self.update_preview()
+        self.status.set("🎨 Тема применена на телефоне" if applied else
+                        "🎨 Тема записана — подхватится при следующем запуске Phone Monitor")
 
     # ---------- вкладка «Подключение и экран» ----------
     def _build_common(self) -> tb.Frame:
