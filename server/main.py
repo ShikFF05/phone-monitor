@@ -141,6 +141,28 @@ def refresh_now() -> None:
 
 
 # ---------------------------------------------------------------- handlers
+async def api_apply(_req):
+    """Применить всё, что поменяли на ПК: программы, разделы, тему, экран.
+
+    Шлём лёгкую метку — телефон сам перечитает /api/apps и theme.css.
+    """
+    global THEME_ID, REFRESH_ID
+    THEME_ID += 1
+    REFRESH_ID += 1
+    for mod in (apps_mod, notifs_mod, batteries_mod, media_mod):
+        cache = getattr(mod, "_ICON_CACHE", None) or getattr(mod, "_art_cache", None)
+        if cache is not None and hasattr(cache, "clear"):
+            cache.clear()
+    if clients:
+        data = json.dumps({"theme": THEME_ID, "refresh": REFRESH_ID},
+                          ensure_ascii=False)
+        await asyncio.gather(*[ws.send_str(data) for ws in list(clients)],
+                             return_exceptions=True)
+    return web.json_response({"ok": True, "theme": THEME_ID,
+                              "refresh": REFRESH_ID},
+                             dumps=lambda o: json.dumps(o, ensure_ascii=False))
+
+
 async def index(_req):
     return web.FileResponse(WEB / "index.html")
 
@@ -353,6 +375,7 @@ def create_app() -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/theme/reload", api_theme_reload)
+    app.router.add_post("/api/apply", api_apply)
     app.router.add_get("/api/media/art", api_art)
     app.router.add_get("/api/media/volume", api_media_volume_get)
     app.router.add_post("/api/media/volume", api_media_volume_set)
