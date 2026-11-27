@@ -1,0 +1,51 @@
+{
+  "categories": [
+    {
+      "id": "quick",
+      "name": "Быстрый доступ",
+      "emoji": "⚡",
+      "apps": ["telegram", "steam", "discord", "browser"]
+    },
+    {
+      "id": "games",
+      "name": "Игры",
+      "emoji": "🎮",
+      "apps": ["steam"]
+    }
+  ],
+  "apps": [
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "icon": "✈️",
+      "type": "exe",
+      "path": "C:\\Program Files\\Telegram Desktop\\Telegram.exe"
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "icon": "🎮",
+      "type": "exe",
+      "path": "C:\\Program Files (x86)\\Steam\\steam.exe"
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "icon": "💬",
+      "type": "shell",
+      "path": "discord://",
+      "icon_path": "%LOCALAPPDATA%\\Discord\\Discord.exe"
+    },
+    {
+      "id": "browser",
+      "name": "Браузер",
+      "icon": "🌐",
+      "type": "url",
+      "path": "https://example.com"
+    }
+  ],
+  "port": 8765,
+  "adb_path": "tools\\adb.exe",
+  "theme": {},
+  "ui": { "idle_seconds": 10, "quick_apps": 4 }
+}
