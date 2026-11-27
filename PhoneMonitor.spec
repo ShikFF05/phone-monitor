@@ -4,7 +4,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 hidden = [
     "settings",
-    "server", "server.paths", "server.apps", "server.main",
+    "server", "server.paths", "server.apps", "server.main", "server.scanner",
     "server.collectors", "server.collectors._winrt",
     "server.collectors.audio", "server.collectors.batteries",
     "server.collectors.media", "server.collectors.notifs",
@@ -13,6 +13,7 @@ hidden = [
     "pycaw", "pycaw.pycaw", "pycaw.utils", "pycaw.constants",
     "pycaw.api.audiopolicy", "pycaw.api.audiopolicy.IAudioSessionControl2",
     "win32api", "win32con", "win32gui", "win32pdh", "win32process", "win32ui",
+    "pythoncom", "win32com", "win32com.shell", "win32com.client",
 ]
 hidden += collect_submodules("winsdk")
 # тесты comtypes в exe не нужны — только раздувают и тормозят сборку
