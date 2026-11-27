@@ -1,8 +1,8 @@
 /* Phone Monitor — клиент: микшер слева, дашборд, каталог prog справа */
 (() => {
   const $ = (id) => document.getElementById(id);
-  const CFG = window.PM_SETTINGS || {};
-  const state = { media: null, tracks: [], mediaIndex: 0, mediaKey: null, lastArt: null, refresh: 0 };
+  let CFG = window.PM_SETTINGS || {};
+  const state = { media: null, tracks: [], mediaIndex: 0, mediaKey: null, lastArt: null, refresh: 0, theme: 0 };
   let allApps = [], categories = [], activeCat = "__all__";
 
   /* ---------- часы ДД/ММ/ГГ + день недели ---------- */
@@ -593,6 +593,22 @@
     $("conn-dot").classList.toggle("on", on);
   }
 
+  // ПК записал новые theme.css / settings.js — подхватываем без перезапуска.
+  function reloadTheme(v) {
+    const link = $("theme-link");
+    if (link) link.href = `/theme.css?v=${v}`;
+    const old = $("settings-script");
+    if (old) old.remove();
+    const s = document.createElement("script");
+    s.id = "settings-script";
+    s.src = `/settings.js?v=${v}`;
+    s.onload = () => {
+      CFG = window.PM_SETTINGS || CFG;
+      sizeVerticalSliders();
+    };
+    document.body.appendChild(s);
+  }
+
   function applyState(data) {
     if (data.stats) renderStats(data.stats);
     const tracks = data.media_list && data.media_list.length
@@ -610,6 +626,10 @@
     }
     renderMedia();
     if (data.notifications) renderNotifs(data.notifications);
+    if (data.theme && data.theme !== state.theme) {
+      state.theme = data.theme;
+      reloadTheme(data.theme);
+    }
     // ПК явно попросил обновиться (старт/будильник) — перечитаем списки сразу.
     if (data.refresh && data.refresh !== state.refresh) {
       state.refresh = data.refresh;
